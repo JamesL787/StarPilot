@@ -89,6 +89,7 @@ from openpilot.starpilot.ui.tesla_coop_feature import TeslaCoopFeature
 from openpilot.starpilot.ui.tesla_rows import TeslaVehicleRows, TeslaWheelRows, KEYS as TESLA_SCREEN_KEYS
 from openpilot.starpilot.ui.ford_bluepilot_feature import FordBluePilotFeature, KEYS as FORD_BLUEPILOT_KEYS
 from openpilot.starpilot.ui.ford_cluster_feature import FordClusterFeature
+from openpilot.starpilot.ui.honda_angle_mode_feature import KEYS as HONDA_ANGLE_MODE_KEYS
 from openpilot.starpilot.ui.ford_rear_fog_feature import FordRearFogFeature
 from openpilot.starpilot.ui.preap_radar_feature import PreAPRadarFeature, KEYS as PREAP_RADAR_KEYS, capability as preap_radar_capability
 from openpilot.starpilot.ui.gm_tune_feature import GmTuneFeature, GmTruckFeature, GmEvPresetFeature
@@ -169,6 +170,8 @@ class FeatureSettingsOwner:
     self.tesla_coop = TeslaCoopFeature(self)
     from openpilot.starpilot.ui.gm_cancel_remap_feature import GmCancelRemapFeature
     self.gm_cancel_remap = GmCancelRemapFeature(self)
+    from openpilot.starpilot.ui.honda_angle_mode_feature import HondaAngleModeFeature
+    self.honda_angle_mode = HondaAngleModeFeature(self)
 
     self.preap_radar = PreAPRadarFeature(self)
     from openpilot.starpilot.ui.subaru_smoothing_feature import SubaruSmoothingFeature
@@ -1453,6 +1456,8 @@ class FeatureSettingsOwner:
       return self.controller.apply_learning(request)
     if key == "RemapCancelToDistance":
       return self.gm_cancel_remap.apply(request)
+    if key in HONDA_ANGLE_MODE_KEYS:
+      return self.honda_angle_mode.apply(request)
     if key == "GMPedalLongitudinal":
       return self._apply_pedal_setup(request)
     if key in PREAP_RADAR_KEYS:

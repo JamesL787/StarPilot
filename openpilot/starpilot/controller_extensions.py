@@ -125,6 +125,10 @@ def configure_controller(CI, params):
       cloudlog.exception('Optional Volt resume input transport unavailable')
   if controller is not None and toyota_cruise_capability(cp) is not None:
     controller.reverse_cruise_input = ToyotaCruisePreference(cp, params)
+  if controller is not None and cp.brand == "honda" and getattr(controller, "angle_sender", None) is not None:
+    # the modified-EPS angle-mode settings source (Min Steer Speed, Steering Angle Rate Limit)
+    from openpilot.starpilot.car.honda.modified_eps_settings import ModifiedEpsPreferences
+    controller.modified_eps_settings = ModifiedEpsPreferences(params)
   if controller is not None and cp.brand == "honda" and getattr(controller, "nidec_interceptor", None) is not None:
     from openpilot.starpilot.car.honda.longitudinal import BoschLearningParams
     controller.interceptor_learning_params = BoschLearningParams(params, controller.nidec_interceptor)

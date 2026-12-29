@@ -95,7 +95,9 @@ class CarControllerParams:
     self.STEER_LOOKUP_V = list(self.STEER_LOOKUP)
     from opendbc.car.honda.parameter_profiles import apply_steering_profile
     apply_steering_profile(self, CP)
-    if CP.flags & HondaFlags.EPS_MODIFIED:
+    # the 2x/3x torque-mod lookups, for a ',' torque-mod image only: an angle image ('+') runs the stock torque firmware
+    # with angle mode off, and is sent angles with it on
+    if torque_mod_eps(CP):
       if CP.carFingerprint == CAR.HONDA_CIVIC:
         self.STEER_MAX = 8000
         self.STEER_LOOKUP = [-8000, -2560, 0, 2560, 8000]
@@ -116,6 +118,10 @@ class HondaSafetyFlags(IntFlag):
   RADARLESS = 8
   BOSCH_CANFD = 16
   BOSCH_CANFD_MVL = 64
+  # angle steering (honda.h HONDA_PARAM_ANGLE). With no angle profile (param bits 15:13 and 8 clear) the Accord angle-loop
+  # EPS firmware (HondaFlags.EPS_ANGLE_LOOP_FW); with one (meps/angle_profiles.py) the modified-EPS angle mode
+  # (HondaFlags.MEPS_ANGLE_MODE). ACCORD_ANGLE is the same bit under its first name.
+  ANGLE = 4096
   ACCORD_ANGLE = 4096
   CLASSIC_LONG_AOL = 2048  # Exact marked DEBUG classic Bosch alpha owner.
   ALT_RADAR_AOL = 1024  # Exact marked DEBUG alpha owner; physical EPS/gear token.
@@ -148,6 +154,10 @@ class HondaFlags(IntFlag):
   GAS_INTERCEPTOR = 16384
   EPS_ANGLE_LOOP_FW = 32768  # the Accord EPS reports the angle-loop firmware (is_accord_eps_angle_loop_fw)
   EPS_FW_UNREAD = 65536  # Accord with no EPS fw response: the firmware family is unknown, so do not steer
+  # 131072 is used by a Honda fork; left free so the two stay interchangeable
+  # modified-EPS angle mode (meps/): openpilot sends an angle target in 0xE4 instead of a torque, only once 0x6A4
+  # reports an angle build in angle mode (meps/cal_status.py). Chosen at startup (meps/angle_mode.apply_angle_mode).
+  MEPS_ANGLE_MODE = 262144
 
 
 # Accord EPS angle-loop firmware family: 39990-TVA,A16 + exactly one capital letter (A16A, A16B, A16C ...).  Torque
@@ -579,6 +589,40 @@ MODIFIED_EPS_FW = {
   CAR.HONDA_ODYSSEY: (b'39990-THR,A020\x00\x00',),
 }
 
+def torque_mod_eps(CP) -> bool:
+  """A ',' torque-mod EPS image (MODIFIED_EPS_FW): EPS_MODIFIED without an angle-capable image. An angle image also sets
+  EPS_MODIFIED (the 0x6A4 interlock) but never gets the torque-mod tables or ModifiedCivicSteering."""
+  return (bool(CP.flags & HondaFlags.EPS_MODIFIED) and not CP.flags & HondaFlags.MEPS_ANGLE_MODE and
+          not any(fw.ecu == "eps" and is_angle_image(fw.fwVersion) for fw in CP.carFw))
+
+
+def is_angle_image(fw_version: bytes) -> bool:
+  """An angle-capable EPS image: '+' in both separator slots (39990+TJB+A220). With angle mode off it runs the STOCK
+  torque firmware, so it gets the stock tune."""
+  return fw_version[5:6] == b"+" and fw_version[9:10] == b"+"
+
+
+# Angle-capable modified EPS images (meps/): angle builds 0x15 / 0x16, protocol v3, one per car with an angle profile row
+# (meps/angle_profiles.py). They talk the 0x6A4 interlock (HondaFlags.EPS_MODIFIED) and run angle mode when the setting is
+# on; with it off they are a stock EPS. Separate from MODIFIED_EPS_FW above (the ',' torque-mod images and their tunes).
+ANGLE_EPS_FW = {
+  CAR.HONDA_CLARITY: (b'39990+TRW+A020\x00\x00',),
+  CAR.HONDA_CIVIC: (b'39990+TBA+A030\x00\x00', b'39990+TBG+A030\x00\x00', b'39990+TEG+A010\x00\x00'),
+  CAR.HONDA_CIVIC_BOSCH: (b'39990+TGG+A120\x00\x00', b'39990+TBA+C020\x00\x00', b'39990+TBA+C120\x00\x00'),
+  CAR.HONDA_CRV_5G: (b'39990+TLA+A040\x00\x00', b'39990+TLA+A220\x00\x00'),
+  CAR.HONDA_INSIGHT: (b'39990+TXM+A040\x00\x00',),
+  CAR.ACURA_RDX_3G: (b'39990+TJB+A220\x00\x00',),
+  CAR.ACURA_RDX_3G_MMR: (b'39990+TJB+A220\x00\x00',),
+  CAR.HONDA_RIDGELINE: (b'39990+T6Z+A110\x00\x00',),
+  # the V850 angle build (+TG7+A060 is the same build on the stock A060 app)
+  CAR.HONDA_PILOT: (b'39990+TG7+A070\x00\x00', b'39990+TG7+A060\x00\x00'),
+  CAR.HONDA_ODYSSEY: (b'39990+THR+A020\x00\x00',),
+  CAR.HONDA_FIT: (b'39990+T5R+C020\x00\x00', b'39990+T5R+C030\x00\x00'),
+  # build 0x15 on the stock A160, A150 and A340 apps. Not the ',' angle-loop firmware (39990-TVA,A16x,
+  # is_accord_eps_angle_loop_fw), a different EPS law with its own path (interface.py, EPS_ANGLE_LOOP_FW)
+  CAR.HONDA_ACCORD: (b'39990+TVA+A160\x00\x00', b'39990+TVA+A150\x00\x00', b'39990+TVA+A340\x00\x00'),
+}
+
 MANUAL_TRANS_CARS = frozenset((CAR.HONDA_ACCORD, CAR.HONDA_CIVIC_2022))
 
 DBC = CAR.create_dbc_map()
@@ -611,7 +655,7 @@ HONDA_ALT_VERSION_RESPONSE = bytes([uds.SERVICE_TYPE.READ_DATA_BY_IDENTIFIER + 0
 
 FW_QUERY_CONFIG = FwQueryConfig(
   validate_fw_match=validate_fw_match,
-  fw_version_regex=br"[A-Z0-9]{5}-[A-Z0-9]{3}(-|,)[A-Z0-9]{4}(\x00){2}$",
+  fw_version_regex=br"[A-Z0-9]{5}(-|\+)[A-Z0-9]{3}(-|,|\+)[A-Z0-9]{4}(\x00){2}$",   # "+": an angle-capable EPS image (ANGLE_EPS_FW)
   requests=[
     # Currently used to fingerprint
     Request(

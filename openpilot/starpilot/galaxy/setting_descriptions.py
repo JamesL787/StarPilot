@@ -10,6 +10,12 @@ from openpilot.starpilot.ui.feature_settings_state import SLC_OFFSET_KEYS
 from openpilot.starpilot.longitudinal.enhanced_stop_hold import KEY as HOLD_KEY, DESCRIPTION as HOLD_DESCRIPTION
 
 DESCRIPTIONS = {
+  'HondaMepsAngleMode': ("Steers by wheel angle on a modified EPS running an angle image ('+' in the part number, " +
+                         "39990+XXX+YYY). A torque image keeps torque mode. Off runs the stock torque mode."),
+  'HondaMinSteerSpeed': 'Honda angle mode: sends no steering below this speed. 0 steers down to a stop.',
+  'HondaEpsAngleRateLimit': 'Honda angle mode: caps how fast the desired steering-wheel angle may move. 0 turns the cap off.',
+  'HondaAngleLookaheadMs': ("Honda angle mode: how far ahead (ms) the driving model's steering action is taken, in place of the " +
+                            'learned delay. 0 keeps the model timing. Only models with a timed action output use it.'),
   'VolkswagenMuteClusterTakeover': 'Hides StarPilot’s takeover message and chime in the instrument cluster. StarPilot’s device alerts stay active.',
   HOLD_KEY: HOLD_DESCRIPTION,
   'GreenLightAlert': 'Chimes once when the model’s traffic-light stop prediction clears while you remain stopped.',
@@ -216,6 +222,8 @@ DESCRIPTIONS = {
 
 # These are initialization explanations, not a second defaults table.
 INITIALIZATION = {
+  'HondaMepsAngleMode': 'Applies after the next startup.',
+  'HondaAngleLookaheadMs': 'Applies after the next startup.',
   'VolkswagenMuteClusterTakeover': 'Applies after the next startup.',
   'StarPortAllowHevc': 'Applies from the next StarPort connection.',
   'StarPortKeyframeTest': 'Applies from the next StarPort connection.',

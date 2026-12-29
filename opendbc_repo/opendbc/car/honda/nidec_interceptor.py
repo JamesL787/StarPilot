@@ -4,6 +4,7 @@ import numpy as np
 
 from opendbc.car import structs
 from opendbc.car.can_definitions import CanData
+from opendbc.car.honda.meps.angle_profiles import angle_safety_bits
 from opendbc.car.honda.values import CAR, HondaFlags
 
 LongCtrlState = structs.CarControl.Actuators.LongControlState
@@ -31,14 +32,20 @@ NIDEC_INTERCEPTOR_CARS = frozenset((
 
 def qualified(cp):
   configs = [config for config in cp.safetyConfigs if config.safetyModel != structs.CarParams.SafetyModel.noOutput]
+  # modified-EPS angle mode adds the angle bit and the car's row (meps/angle_profiles.py), which panda masks out of the
+  # word it checks; the rest must match as before
+  angle_bits = angle_safety_bits(cp, int(cp.flags))
+  if angle_bits is None or len(configs) != 1:
+    return False
+  param = configs[0].safetyParam & ~angle_bits if configs[0].safetyParam & angle_bits == angle_bits else -1
   return (cp.brand == "honda" and cp.carFingerprint in NIDEC_INTERCEPTOR_CARS and
           not cp.flags & HondaFlags.BOSCH and cp.flags & HondaFlags.GAS_INTERCEPTOR and
           cp.openpilotLongitudinalControl and not cp.pcmCruise and
           not cp.passive and not cp.dashcamOnly and not cp.notCar and len(configs) == 1 and
           configs[0].safetyModel == structs.CarParams.SafetyModel.hondaNidec and
-          (configs[0].safetyParam == (36 if cp.flags & HondaFlags.NIDEC_ALT_SCM_MESSAGES else 32) or
+          (param == (36 if cp.flags & HondaFlags.NIDEC_ALT_SCM_MESSAGES else 32) or
            (len(cp.safetyConfigs) == 1 and cp.alternativeExperience == 32 and
-            configs[0].safetyParam == ((36 if cp.flags & HondaFlags.NIDEC_ALT_SCM_MESSAGES else 32) | 512 |
+            param == ((36 if cp.flags & HondaFlags.NIDEC_ALT_SCM_MESSAGES else 32) | 512 |
                                       (256 if cp.carFingerprint == CAR.HONDA_ODYSSEY_TWN else 0)))))
 
 

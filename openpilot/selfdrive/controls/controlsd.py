@@ -16,7 +16,7 @@ from openpilot.selfdrive.controls.lib.cycle_timing import ControlCycleTiming, PU
 from openpilot.common.swaglog import cloudlog
 
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.honda.values import CAR as HONDA_CAR, accord_angle_steer_ratio
+from opendbc.car.honda.values import CAR as HONDA_CAR, HondaFlags, accord_angle_steer_ratio
 from opendbc.car.hyundai.values import CAR as HYUNDAI_CAR, HyundaiFlags
 from opendbc.car.toyota import radar_filter
 from opendbc.car.toyota.values import CAR as TOYOTA_CAR, ToyotaFlags
@@ -29,6 +29,7 @@ from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.lateral_controller_factory import create_lateral_controller
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
+from openpilot.selfdrive.controls.lib.honda_angle_timing import lateral_smooth_seconds
 from openpilot.selfdrive.modeld.constants import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import CalibratedAttitude, PoseCalibrator
 from openpilot.starpilot.car.hyundai.lateral_fault import LateralFaultLatch
@@ -154,6 +155,8 @@ class Controls:
     self.bolt_smoothing = bolt_smoothing(self.CP)
 
     self.CI = interfaces[self.CP.carFingerprint](self.CP)
+    # the model-curvature smoothing modeld runs for this car (Honda angle mode: 0.1 s), added to the delay as modeld does
+    self.lat_smooth_seconds = lateral_smooth_seconds(self.CP, LAT_SMOOTH_SECONDS)
     self.hyundai_lateral_fault = LateralFaultLatch(self.CP.carFingerprint)
     self.lateral_controller_selection = read_selection(self.params, self.CP)
     self.vehicle_startup_preferences = VehicleStartupPreferences.read(self.params, enabled=self.params.get_bool("OpenpilotEnabledToggle"))
@@ -425,7 +428,8 @@ class Controls:
     torque_extension = getattr(self.LaC, 'starpilot_extension', None)
     if torque_extension is not None:
       sr = torque_extension.vehicle_model_ratio(sr, CS.vEgo)
-    if self.CP.carFingerprint == HONDA_CAR.HONDA_ACCORD and self.CP.steerControlType == car.CarParams.SteerControlType.angle:
+    if (self.CP.carFingerprint == HONDA_CAR.HONDA_ACCORD and self.CP.steerControlType == car.CarParams.SteerControlType.angle and
+        not self.CP.flags & HondaFlags.MEPS_ANGLE_MODE):   # that mode's angle is already rack-linear (honda/meps)
       # angle-loop EPS: the variable-ratio rack map at the measured angle replaces the learner
       sr = accord_angle_steer_ratio(CS.steeringAngleDeg - lp.angleOffsetDeg)
     self.VM.update_params(x, sr)
@@ -755,7 +759,7 @@ class Controls:
     kona_tau = getattr(self, "kona_smoothing", 0.)
     from openpilot.starpilot.car.subaru.smoothing import seconds as subaru_smooth_seconds, control_maximum
 
-    lat_delay = (self.sm["lateralDelay"].lateralDelay + LAT_SMOOTH_SECONDS + subaru_smooth_seconds(v_ego, control_maximum(self)) +
+    lat_delay = (self.sm["lateralDelay"].lateralDelay + getattr(self, 'lat_smooth_seconds', LAT_SMOOTH_SECONDS) + subaru_smooth_seconds(v_ego, control_maximum(self)) +
                  kona_tau + getattr(self, "bolt_smoothing", 0.))
     if getattr(self, "volkswagen_smoothing", None) is not None:
       lat_delay += self.volkswagen_smoothing.seconds(int(self.sm.logMonoTime["modelV2"]), time.monotonic_ns())

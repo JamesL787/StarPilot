@@ -20,6 +20,7 @@ FW_VERSIONS = {
       b'57114-TRW-A020\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TRW+A020\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TRW-A020\x00\x00',
       b'39990-TRW,A020\x00\x00',
     ],
@@ -111,6 +112,9 @@ FW_VERSIONS = {
       b'39990-TVA-A150\x00\x00',
       b'39990-TVA-A160\x00\x00',
       b'39990-TVA-A340\x00\x00',
+      b'39990+TVA+A150\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TVA+A160\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TVA+A340\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TVA-X030\x00\x00',
       b'39990-TVA-X040\x00\x00',
       b'39990-TVE-H130\x00\x00',
@@ -188,6 +192,9 @@ FW_VERSIONS = {
       b'57114-TEA-Q220\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TBA+A030\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TBG+A030\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TEG+A010\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TBA-A030\x00\x00',
       b'39990-TBG-A030\x00\x00',
       b'39990-TEA-T020\x00\x00',
@@ -259,6 +266,9 @@ FW_VERSIONS = {
       b'57114-TGL-G330\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TBA+C020\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TBA+C120\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TGG+A120\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TBA-C020\x00\x00',
       b'39990-TBA-C120\x00\x00',
       b'39990-TBF-A610\x00\x00',
@@ -406,6 +416,8 @@ FW_VERSIONS = {
       b'57114-TMC-Z050\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TLA+A040\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TLA+A220\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TLA-A040\x00\x00',
       b'39990-TLA-A110\x00\x00',
       b'39990-TLA-A220\x00\x00',
@@ -523,6 +535,8 @@ FW_VERSIONS = {
       b'57114-T5R-L320\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+T5R+C020\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+T5R+C030\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-T5R-C020\x00\x00',
       b'39990-T5R-C030\x00\x00',
     ],
@@ -614,6 +628,7 @@ FW_VERSIONS = {
       b'38897-THR-A020\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+THR+A020\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-THR-A020\x00\x00',
       b'39990-THR-A030\x00\x00',
       b'39990-THR,A020\x00\x00',
@@ -756,6 +771,8 @@ FW_VERSIONS = {
       b'38897-TG7-A210\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TG7+A060\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
+      b'39990+TG7+A070\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TG7-A030\x00\x00',
       b'39990-TG7-A040\x00\x00',
       b'39990-TG7-A060\x00\x00',
@@ -868,6 +885,7 @@ FW_VERSIONS = {
       b'38897-TJB-A120\x00\x00',
     ],
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TJB+A220\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TJB-A030\x00\x00',
       b'39990-TJB-A040\x00\x00',
       b'39990-TJB-A130\x00\x00',
@@ -884,6 +902,7 @@ FW_VERSIONS = {
   },
   CAR.HONDA_RIDGELINE: {
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+T6Z+A110\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-T6Z-A020\x00\x00',
       b'39990-T6Z-A030\x00\x00',
       b'39990-T6Z-A050\x00\x00',
@@ -917,6 +936,7 @@ FW_VERSIONS = {
   },
   CAR.HONDA_INSIGHT: {
     (Ecu.eps, 0x18da30f1, None): [
+      b'39990+TXM+A040\x00\x00',  # angle-capable modified EPS image (ANGLE_EPS_FW)
       b'39990-TXM-A040\x00\x00',
     ],
     (Ecu.fwdRadar, 0x18dab0f1, None): [

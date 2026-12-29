@@ -1,6 +1,7 @@
 import math
 
 from openpilot.cereal import log
+from opendbc.car.structs import car
 from opendbc.car.honda.values import CAR as HONDA_CAR, HondaFlags, accord_angle_at_own_ratio
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 from openpilot.starpilot.car.subaru.angle_tune import _ascent_angle_tracking_target, _ascent_low_speed_angle_target
@@ -18,8 +19,11 @@ class LatControlAngle(LatControl):
     # Accord on the angle-loop EPS: the EPS angle loop lags 0.3-0.6 s, so a raw angle-error rule flags ordinary turn
     # entries; its carcontroller limits the setpoint itself (lateral accel/jerk, error clip), so use carOutput instead
     self.is_accord_angle_loop = CP.brand == "honda" and bool(CP.flags & HondaFlags.EPS_ANGLE_LOOP_FW)
-    self.use_steer_limited_by_safety = CP.brand in ("tesla", "hyundai") or self.is_accord_angle_loop
-    self.is_accord = CP.carFingerprint == HONDA_CAR.HONDA_ACCORD
+    # every angle-mode Honda (the modified-EPS angle mode too) limits its own setpoint, so use carOutput there as well
+    self.use_steer_limited_by_safety = CP.brand in ("tesla", "hyundai") or (
+      CP.brand == "honda" and CP.steerControlType == car.CarParams.SteerControlType.angle)
+    # the angle-loop EPS takes the published angle; the modified-EPS angle mode's is already rack-linear (honda/meps)
+    self.is_accord = CP.carFingerprint == HONDA_CAR.HONDA_ACCORD and not CP.flags & HondaFlags.MEPS_ANGLE_MODE
 
   def update(self, active, CS, VM, params, steer_limited_by_safety, desired_curvature, curvature_limited, lat_delay):
     angle_log = log.ControlsState.LateralAngleState.new_message()

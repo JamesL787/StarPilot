@@ -163,7 +163,8 @@ def test_automatic_fw_final_cp_and_disabled_native_handoff(identity, monkeypatch
   from opendbc.car.honda.fingerprints import FW_VERSIONS
 
   firmware = [structs.CarParams.CarFw(ecu=ecu, address=address, subAddress=sub or 0,
-                                         fwVersion=versions[0], brand="honda")
+                                         # the stock image: a '+' angle EPS starts in angle mode (test_honda_meps_angle_mode_startup.py)
+                                         fwVersion=next(v for v in versions if b"+" not in v), brand="honda")
               for (ecu, address, sub), versions in FW_VERSIONS[identity].items()]
   exact, matches = match_fw_to_car(firmware, "0" * 17, log=False)
   assert exact and matches == {identity}

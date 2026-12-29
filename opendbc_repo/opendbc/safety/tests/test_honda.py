@@ -193,6 +193,20 @@ class HondaBase(common.CarSafetyTest):
     values = {"XMISSION_SPEED": speed}
     return self.packer.make_can_msg_safety("ENGINE_DATA", self.PT_BUS, values)
 
+  def test_v3_angle_marker_never_in_torque_mode(self):
+    # modified-EPS protocol v3 marks angle frames with 0xE4 byte 2 bits 3:2 = 3 (car/honda/meps/protocol.py); a panda in
+    # torque config never sends that marker, whatever the request bit or target (an angle-config panda has its own rule)
+    for allowed in (False, True):
+      self.safety.set_controls_allowed(allowed)
+      for sigs in ({"SET_ME_X00": 0x0C}, {"SET_ME_X00": 0x4C}, {"STEER_CONTROL_ARM": 3}, {"STEER_CONTROL_ARM": 3, "STEER_CONTROL_ARM_B6": 1}):
+        try:
+          msg = self.packer.make_can_msg_safety("STEERING_CONTROL", self.STEER_BUS, {"STEER_TORQUE": 0, **sigs})
+        except (KeyError, AssertionError):
+          continue
+        if msg.addr != 0xE4 or (msg.data[2] & 0x0C) != 0x0C:
+          continue
+        self.assertFalse(self._tx(msg), (allowed, sigs))
+
   def _acc_state_msg(self, main_on):
     values = {"MAIN_ON": main_on}
     return self.packer.make_can_msg_safety("SCM_FEEDBACK", self.PT_BUS, values)

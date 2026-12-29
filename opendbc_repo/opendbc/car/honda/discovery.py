@@ -43,7 +43,13 @@ def nidec_bus0_topology(packets):
   return any(normal_bus_topology(packets, layout=layout) for layout in NIDEC_BUS0_LAYOUTS)
 
 
+# EPSes that answer only through the OBD port, never on the normal bus 1 wiring. The Accord's: its firmware family decides
+# between angle and torque steering. The RDX 3G's, behind its CAN gateway: the EPS image decides modified-EPS angle mode
+# (ANGLE_EPS_FW; route 412ed2539bfc2c42/0000005f--bb6aafcb48: the normal pass read the camera and radar but no EPS, the
+# OBD pass read 39990+TJB+A220).
+EPS_OBD_ONLY = (CAR.HONDA_ACCORD, CAR.ACURA_RDX_3G, CAR.ACURA_RDX_3G_MMR)
+
+
 def eps_needs_obd(candidates, car_fw) -> bool:
-  """The Accord's EPS answers only through the OBD port (never on the normal bus 1 wiring), and its firmware
-  family decides between angle and torque steering. A normal-bus read that names the Accord is not complete."""
-  return CAR.HONDA_ACCORD in candidates and not any(fw.ecu == "eps" and not fw.logging for fw in car_fw)
+  """A normal-bus read that names one of EPS_OBD_ONLY but carries no EPS firmware is not complete."""
+  return any(c in candidates for c in EPS_OBD_ONLY) and not any(fw.ecu == "eps" and not fw.logging for fw in car_fw)

@@ -1,3 +1,5 @@
+#include <initializer_list>
+#include <utility>
 #include "openpilot/starpilot/car/ford/aol_policy.h"
 #include "openpilot/starpilot/car/nissan/aol_policy.h"
 #include "openpilot/starpilot/car/volvo/aol_policy.h"
@@ -613,13 +615,15 @@ int main() {
   unsupported.safety_param ^= 0x1U;
   assert(!aol_capable(unsupported, TEST_MODE, TEST_REGISTRY));
 
-  for (uint16_t word = 0U; word < 8192U; ++word) {
+  // Words without the angle bit. Honda angle mode adds the angle bit (4096) and the car's profile to the word, and the policy
+  // masks them (honda_param_without_angle), so every word | 4096 is judged as the word itself: that range is covered by the
+  // angle-bit loop below, and the Accord angle-loop words (4096, 4097, 6178, 6179) just after.
+  for (uint16_t word = 0U; word < 4096U; ++word) {
     auto stock_honda = status();
     stock_honda.safety_mode = 20U;
     stock_honda.safety_param = word;
     const bool classic = word == 34U || word == 35U || word == 163U;
-    const bool stock = word == 0U || word == 1U || word == 8U || word == 9U || word == 10U || word == 11U || word == 16U || word == 17U || word == 80U || word == 81U || word == 512U || word == 513U || word == 1058U || word == 1059U || word == 1570U || word == 1571U || word == 2082U || word == 2083U || word == 2211U ||
-                       word == 4096U || word == 4097U || word == 6178U || word == 6179U;
+    const bool stock = word == 0U || word == 1U || word == 8U || word == 9U || word == 10U || word == 11U || word == 16U || word == 17U || word == 80U || word == 81U || word == 512U || word == 513U || word == 1058U || word == 1059U || word == 1570U || word == 1571U || word == 2082U || word == 2083U || word == 2211U;
     assert(aol_capable(stock_honda, 20U, VEHICLE_REGISTRY) == (classic || stock));
     assert(aol_runtime_enabled(false, stock_honda, VEHICLE_REGISTRY) == stock);
     stock_honda.safety_mode = 1U;
@@ -628,6 +632,42 @@ int main() {
     assert(aol_runtime_enabled(false, stock_honda, VEHICLE_REGISTRY) == nidec);
     stock_honda.capability_flags = 0U;
     assert(!aol_capable(stock_honda, 1U, VEHICLE_REGISTRY));
+  }
+
+  // the Accord angle-loop words (no angle profile): stock ACC 4096 / 4097 and 6178 / 6179 = 2082 / 2083 | 4096
+  for (const uint16_t accord : {4096U, 4097U, 6178U, 6179U}) {
+    auto accord_angle = status();
+    accord_angle.safety_mode = 20U;
+    accord_angle.safety_param = accord;
+    assert(aol_capable(accord_angle, 20U, VEHICLE_REGISTRY) && aol_runtime_enabled(false, accord_angle, VEHICLE_REGISTRY));
+  }
+
+  // Honda angle mode adds the angle bit (4096) and the car's profile (bits 15:13, and bit 8 as profile bit 3) to the word,
+  // Nidec and Bosch alike; with the angle bit set both brands judge the word without them (honda_param_without_angle).
+  for (uint16_t word = 0U; word < 4096U; ++word) {
+    auto angle_honda = status();
+    const uint16_t base = static_cast<uint16_t>(word & ~256U);
+    const bool nidec = base == 0U || base == 4U || base == 544U || base == 548U;   // 260 / 804 = 4 / 548 + profile bit 3
+    const bool bosch = base == 0U || base == 1U || base == 8U || base == 9U || base == 10U || base == 11U || base == 16U ||
+                       base == 17U || base == 80U || base == 81U || base == 512U || base == 513U || base == 1058U ||
+                       base == 1059U || base == 1570U || base == 1571U || base == 2082U || base == 2083U || base == 2211U;
+    for (uint16_t profile = 0U; profile < 8U; ++profile) {
+      angle_honda.safety_param = static_cast<uint16_t>(word | 4096U | (profile << 13));
+      angle_honda.safety_mode = 1U;
+      assert(aol_capable(angle_honda, 1U, VEHICLE_REGISTRY) == nidec);
+      assert(aol_runtime_enabled(false, angle_honda, VEHICLE_REGISTRY) == nidec);
+      angle_honda.safety_mode = 20U;
+      assert(aol_capable(angle_honda, 20U, VEHICLE_REGISTRY) == bosch);
+      assert(aol_runtime_enabled(false, angle_honda, VEHICLE_REGISTRY) == bosch);
+    }
+  }
+  // examples: the Clarity with a pedal (544 | 4096 | row 11 = 3 << 13 | 256 = 29472), the Fit (4 | 4096 | row 7 = 61444),
+  // a CR-V (1 | 4096 | row 1 = 0x3001), the RDX carry build (1 | 4096 | row 10 = 2 << 13 | 256 = 20737)
+  for (const auto &[mode, word] : std::initializer_list<std::pair<uint8_t, uint16_t>>{{1U, 29472U}, {1U, 61444U}, {20U, 0x3001U}, {20U, 20737U}}) {
+    auto angle_car = status();
+    angle_car.safety_mode = mode;
+    angle_car.safety_param = word;
+    assert(aol_capable(angle_car, mode, VEHICLE_REGISTRY) && aol_runtime_enabled(false, angle_car, VEHICLE_REGISTRY));
   }
 
   for (const uint16_t word : {1058U, 1059U, 1570U, 1571U, 2082U, 2083U, 2211U}) {

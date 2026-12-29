@@ -8,7 +8,7 @@ from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.disable_ecu import disable_ecu
 from opendbc.car.honda.hondacan import CanBus
 from opendbc.car.honda.values import CarControllerParams, HondaFlags, CAR, HondaSafetyFlags, MANUAL_TRANS_CARS, MODIFIED_EPS_FW, DBC, \
-                                     is_accord_eps_angle_loop_fw
+                                     ANGLE_EPS_FW, is_accord_eps_angle_loop_fw, is_angle_image
 from opendbc.car.lateral import MAX_LATERAL_ACCEL
 from opendbc.car.honda.carcontroller import CarController
 from opendbc.car.honda.carstate import CarState
@@ -115,6 +115,17 @@ class CarInterface(CarInterfaceBase):
       ret.flags |= HondaFlags.EPS_MODIFIED.value
     elif modified_eps:
       ret.dashcamOnly = True
+    # Angle-capable modified EPS ('+' image, ANGLE_EPS_FW): it talks the 0x6A4 interlock (EPS_MODIFIED) and keeps the stock
+    # torque tune below (eps_modified stays the ',' torque-mod check). Angle mode is chosen at startup
+    # (meps/angle_mode.apply_angle_mode); with it off the flag is cleared again and the car is stock end to end. An
+    # unknown '+' image goes dashcam, like an unknown ',' one.
+    angle_eps = any(is_angle_image(fw.fwVersion) for fw in eps_observations)
+    if angle_eps:
+      if all(fw.address == 0x18DA30F1 and fw.subAddress == 0 and fw.fwVersion in ANGLE_EPS_FW.get(candidate, ())
+             for fw in eps_observations):
+        ret.flags |= HondaFlags.EPS_MODIFIED.value
+      else:
+        ret.dashcamOnly = True
 
     if candidate == CAR.HONDA_CIVIC:
       ret.lateralTuning.pid.kpV, ret.lateralTuning.pid.kiV = ([[0.3], [0.1]] if eps_modified else [[1.1], [0.33]])

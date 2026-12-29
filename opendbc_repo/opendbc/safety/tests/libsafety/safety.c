@@ -551,7 +551,7 @@ int safety_test_honda_configuration_bounds(unsigned int count, unsigned int pt_b
   safety_config config = {.rx_checks = source, .rx_checks_len = (int)count};
   const int previous_experience = alternative_experience;
   alternative_experience = 32;
-  config = honda_stock_aol_configure(0U, false, false, pt_bus, config);
+  config = honda_stock_aol_configure(0U, false, false, pt_bus, false, config);
   const int result = (honda_stock_aol_flag(HONDA_STOCK_ENABLED) ? 1 : 0) |
     ((aol_policy != NULL) ? 2 : 0) | (config.rx_checks_len << 2);
   alternative_experience = previous_experience;

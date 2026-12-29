@@ -52,6 +52,10 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"RadarRecoveryAlert", {PERSISTENT, BOOL, "0"}},
     {"HondaBoschARadar", {PERSISTENT, BOOL, "1"}},
     {"HondaCivicCluster", {PERSISTENT, BOOL, "0"}},
+    {"HondaAngleLookaheadMs", {PERSISTENT, INT, "0"}},  // Steering Prediction Time: Honda angle mode, absolute lateral horizon 5-400 ms step 5 for a timed action head; 0 = the runner's timing; read at modeld start
+    {"HondaEpsAngleRateLimit", {PERSISTENT, INT, "170"}},  // deg/s ceiling on desired wheel-angle slew in Honda angle mode (EPS slew ~170); 0 disables
+    {"HondaMepsAngleMode", {PERSISTENT, BOOL, "1"}},  // Honda modified-EPS angle mode: steer by angle on an angle EPS image; read at car start
+    {"HondaMinSteerSpeed", {PERSISTENT, INT, "1"}},  // mph; Honda angle mode sends no steering below this
     {"HondaGasFactorParams", {PERSISTENT, FLOAT, "1.0"}},
     {"HondaWindFactorParams", {PERSISTENT, FLOAT, "1.0"}},
     {"FordHandsFreeCluster", {PERSISTENT, BOOL, "0"}},

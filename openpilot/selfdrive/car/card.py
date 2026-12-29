@@ -311,6 +311,10 @@ class Car(VehicleKeepalive):
           if wind_available:
             cp.alphaLongitudinalAvailable = True
           startup_requested = wind_available and alpha_long_allowed
+        if cp.brand == 'honda':
+          # modified-EPS angle mode (opendbc honda/meps): chosen before the interface exists, it sets steerControlType
+          from openpilot.starpilot.car.honda.angle_mode_settings import prepare as prepare_honda_angle_mode
+          cp = prepare_honda_angle_mode(cp, self.params)
         if cp.brand == 'subaru':
           from openpilot.starpilot.car.subaru.alpha_long import prepare_closed_course
           cp = prepare_closed_course(cp, alpha_long_allowed and not REPLAY)
@@ -342,6 +346,12 @@ class Car(VehicleKeepalive):
       self.RI = RI
 
     self.pending_lamp_update = None if REPLAY else lamp_detection.pending_update(self.params, self.CP)
+    # Honda modified EPS: names the EPS interlock fault for the alert text (opendbc honda/meps/fault_text.py)
+    self.honda_eps_fault_text = None
+    if self.CP.brand == 'honda':
+      from opendbc.car.honda.meps.fault_text import FaultTextPublisher
+      from opendbc.car.honda.meps.cal_status import interlock_enabled
+      self.honda_eps_fault_text = FaultTextPublisher() if interlock_enabled(self.CP) else None
     self.volt_cc_selected = gm_cc_transport_required(self.CP)
     self.volt_cc_boot_offset_ns = None
     self.volt_cc_source_floor_ns = 0
@@ -606,6 +616,8 @@ class Car(VehicleKeepalive):
     observe_controller_can(self.CI, can_list)
     preap_card.observe_can(self, can_list)
     CS = self.CI.update(can_list)
+    if getattr(self, 'honda_eps_fault_text', None) is not None:
+      self.honda_eps_fault_text.update(self.CI.CS.eps_cal_status, self.CI.CS.linear_angle)
     if interceptor is not None:
       CS.stockAeb |= interceptor.emergency_active(can_received_ns, braking_only=True)
     preap_card.observe_state(self, can_list, CS)

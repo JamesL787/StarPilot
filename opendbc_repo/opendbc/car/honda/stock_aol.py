@@ -1,5 +1,6 @@
 from opendbc.car import structs
 from opendbc.car.honda.cluster_profile import ALT_BRAKE_CLUSTER_WORD, CLUSTER_WORD, cluster_supported, cluster_word
+from opendbc.car.honda.meps.angle_profiles import angle_safety_bits
 from opendbc.car.honda.values import CAR, HondaFlags, HondaSafetyFlags
 
 CLASSIC_BOSCH = frozenset((CAR.HONDA_NBOX_2G, CAR.HONDA_ACCORD, CAR.HONDA_CIVIC_BOSCH,
@@ -43,6 +44,10 @@ MANUAL_SELECTION_PORTS = CLASSIC_BOSCH | NIDEC | RADARLESS | CANFD_STOCK | ALT_R
 _DETECTED = int(HondaFlags.BOSCH_EXT_HUD | HondaFlags.BOSCH_ALT_BRAKE | HondaFlags.HAS_BSM |
                 HondaFlags.EPS_MODIFIED | HondaFlags.HYBRID | HondaFlags.GAS_INTERCEPTOR |
                 HondaFlags.EPS_ANGLE_LOOP_FW | HondaFlags.EPS_FW_UNREAD)
+# MEPS_ANGLE_MODE (meps/): the modified-EPS angle mode only changes what bytes 0-1 of 0xE4 mean to the
+# angle EPS build. It adds panda's angle rule (the angle bit with the car's row, which only tightens 0xE4) and keeps AOL:
+# panda masks those bits out of the word it checks (honda.h), and so does _param_ok.
+_DETECTED |= int(HondaFlags.MEPS_ANGLE_MODE)
 _ALLOWED_FLAGS = {str(car): int(car.config.flags) | _DETECTED
                   for car in CLASSIC_BOSCH | NIDEC | RADARLESS | CANFD_STOCK | ALT_RADAR_STOCK | {CAR.HONDA_ACCORD_11G}}
 _BOSCH, _BOSCH_RADARLESS, _BOSCH_ALT_BRAKE = int(HondaFlags.BOSCH), int(HondaFlags.BOSCH_RADARLESS), int(HondaFlags.BOSCH_ALT_BRAKE)
@@ -51,6 +56,12 @@ _UNSUPPORTED = int(HondaFlags.BOSCH_ALT_RADAR)
 _FIXED = structs.CarParams.FingerprintSource.fixed
 _TRANSMISSIONS = (structs.CarParams.TransmissionType.automatic, structs.CarParams.TransmissionType.cvt)
 _HONDA_NIDEC, _HONDA_BOSCH = structs.CarParams.SafetyModel.hondaNidec, structs.CarParams.SafetyModel.hondaBosch
+
+
+def _param_ok(cp, flags, param, expected) -> bool:
+  """The word is expected plus exactly the angle bits angle mode sets (none outside it)."""
+  angle_bits = angle_safety_bits(cp, flags)
+  return angle_bits is not None and param == (expected | angle_bits)
 
 
 def qualified(cp, *, marked_only=False):
@@ -80,7 +91,7 @@ def qualified(cp, *, marked_only=False):
       expected |= int(HondaSafetyFlags.STOCK_TJA)
     return (bool(flags & _BOSCH) and bool(flags & int(HondaFlags.BOSCH_ALT_RADAR)) and
             not bool(flags & int(HondaFlags.BOSCH_CANFD)) and bool(cp.pcmCruise) == (not cp.openpilotLongitudinalControl) and
-            safety.safetyModel == _HONDA_BOSCH and safety.safetyParam == expected)
+            safety.safetyModel == _HONDA_BOSCH and _param_ok(cp, flags, safety.safetyParam, expected))
   if flags & _UNSUPPORTED:
     return False
   if fingerprint == CAR.HONDA_ACCORD_11G:
@@ -90,7 +101,7 @@ def qualified(cp, *, marked_only=False):
     expected = 16 | int(bool(flags & _BOSCH_ALT_BRAKE))
     return (bool(flags & _BOSCH) and bool(flags & int(HondaFlags.BOSCH_CANFD)) and
             cp.pcmCruise and not cp.openpilotLongitudinalControl and
-            safety.safetyModel == _HONDA_BOSCH and safety.safetyParam == expected)
+            safety.safetyModel == _HONDA_BOSCH and _param_ok(cp, flags, safety.safetyParam, expected))
   if flags & int(HondaFlags.BOSCH_CANFD):
     return False
   if fingerprint in NIDEC and flags & _NIDEC and not flags & _BOSCH:
@@ -103,7 +114,7 @@ def qualified(cp, *, marked_only=False):
     if fingerprint == CAR.HONDA_ODYSSEY_TWN and cp.alternativeExperience == 32:
       expected |= 256
     return (bool(cp.pcmCruise) == (not pedal) and cp.openpilotLongitudinalControl and
-            safety.safetyModel == _HONDA_NIDEC and safety.safetyParam == expected)
+            safety.safetyModel == _HONDA_NIDEC and _param_ok(cp, flags, safety.safetyParam, expected))
   if fingerprint in CLASSIC_BOSCH and flags & _BOSCH and not flags & _BOSCH_RADARLESS:
     expected = int(bool(flags & _BOSCH_ALT_BRAKE))
     if fingerprint == CAR.HONDA_ACCORD and flags & int(HondaFlags.EPS_ANGLE_LOOP_FW):
@@ -115,13 +126,13 @@ def qualified(cp, *, marked_only=False):
       if cp.alternativeExperience == 32:
         expected |= int(HondaSafetyFlags.CLASSIC_LONG_AOL | HondaSafetyFlags.AOL_BOSCH_LONG)
     return (bool(cp.pcmCruise) == (not cp.openpilotLongitudinalControl) and
-            safety.safetyModel == _HONDA_BOSCH and safety.safetyParam == expected)
+            safety.safetyModel == _HONDA_BOSCH and _param_ok(cp, flags, safety.safetyParam, expected))
   if fingerprint in RADARLESS and flags & _BOSCH_RADARLESS:
     expected = 8 | int(bool(flags & _BOSCH_ALT_BRAKE)) | (2 if cp.openpilotLongitudinalControl else 0)
     if safety.safetyParam in (CLUSTER_WORD, ALT_BRAKE_CLUSTER_WORD) and cluster_supported(cp):
       expected = cluster_word(cp)
     return (bool(cp.pcmCruise) == (not cp.openpilotLongitudinalControl) and
-            safety.safetyModel == _HONDA_BOSCH and safety.safetyParam == expected)
+            safety.safetyModel == _HONDA_BOSCH and _param_ok(cp, flags, safety.safetyParam, expected))
   return False
 
 
